@@ -1,4 +1,37 @@
 console.log('script.js підключено')
+const WEATHER_API_URL = 'https://api.open-meteo.com/v1/forecast?' +
+    'latitude=50.45&longitude=30.52&current=temperature_2m,weather_code&timezone=auto';
+const weatherDescriptions = {
+    0: 'Ясно',
+    1: 'Переважно ясно',
+    2: 'Мінлива хмарність',
+    3: 'Хмарно',
+    45: 'Туман',
+    48: 'Туман з памороззю',
+    51: 'Слабка мряка',
+    53: 'Помірна мряка',
+    55: 'Сильна мряка',
+    56: 'Слабка крижана мряка',
+    57: 'Сильна крижана мряка',
+    61: 'Слабкий дощ',
+    63: 'Помірний дощ',
+    65: 'Сильний дощ',
+    66: 'Слабкий крижаний дощ',
+    67: 'Сильний крижаний дощ',
+    71: 'Слабкий сніг',
+    73: 'Помірний сніг',
+    75: 'Сильний сніг',
+    77: 'Снігові зерна',
+    80: 'Слабка злива',
+    81: 'Помірна злива',
+    82: 'Сильна злива',
+    85: 'Слабкий сніговий заряд',
+    86: 'Сильний сніговий заряд',
+    95: 'Гроза',
+    96: 'Гроза з дрібним градом',
+    97: 'Сильна гроза',
+    99: 'Гроза із сильним градом',
+};
 const forecast = [
     { day: 'Понеділок', tempC: 10, description: 'Дощ' },
     { day: 'Вівторок', tempC: 13, description: 'Хмарно' },
@@ -27,8 +60,7 @@ function printForecast(days) {
 
 printForecast(forecast);
 // Створює картки прогнозу й додає їх до сітки.
-function renderForecast(days) {
-    const cardsContainer = listContainer.querySelector('.cards');
+function renderForecast(days, cardsContainer) {
     cardsContainer.replaceChildren();
 
     for (const entry of days) {
@@ -44,7 +76,7 @@ function renderForecast(days) {
 
         details.append(temperature, document.createElement('br'), entry.description);
         card.append(title, details);
-        
+
         card.dataset.tempC = entry.tempC;
         card.classList.add('card');
         temperature.classList.add('temperature');
@@ -58,6 +90,10 @@ function renderForecast(days) {
         }
         cardsContainer.append(card);
     }
+}
+// Відображає тижневий прогноз та обчислює середню температуру.
+function renderWeeklyForecast(days) {
+    renderForecast(days, listContainer.querySelector('.cards'));
     const avgTempElement = document.querySelector('#avg-temp');
     let totalTemp = 0;
 
@@ -70,10 +106,9 @@ function renderForecast(days) {
         `Середня температура за тиждень: ${averageTemp.toFixed(1).replace('.', ',')} °C`;
 }
 
-renderForecast(forecast);
+renderWeeklyForecast(forecast);
 
 const form = document.querySelector('#forecast-form');
-
 const tempInput = form.elements.namedItem('tempC');
 // Перевіряє діапазон температури під час введення.
 tempInput.addEventListener('input', () => {
@@ -94,7 +129,7 @@ form.addEventListener('submit', event => {
     const description = form.elements.namedItem('description').value.trim();
 
     forecast.push({ day, tempC, description });
-    renderForecast(forecast);
+    renderWeeklyForecast(forecast);
     form.reset();
 });
 
@@ -112,3 +147,40 @@ warmestDayButton.addEventListener('click', () => {
 
     warmestDayResult.textContent = `Найтепліший день — ${warmestDay.day}`;
 });
+// Завантажує поточну погоду з API Open-Meteo (https://open-meteo.com/).
+async function loadWeather() {
+    const loadingElement = document.querySelector('#weather-loading');
+    const errorElement = document.querySelector('#weather-error');
+    const refreshButton = document.querySelector('#weather-refresh');
+
+    loadingElement.hidden = false;
+    errorElement.hidden = true;
+    refreshButton.disabled = true;
+    try {
+        const response = await fetch(WEATHER_API_URL);
+        if (!response.ok) {
+            throw new Error(`Open-Meteo відповів зі статусом ${response.status}`);
+        }
+
+        const data = await response.json();
+        const current = data.current;
+        const currentWeather = {
+            day: `Станом на ${current.time.replace('T', ' ')}`,
+            tempC: current.temperature_2m,
+            description: weatherDescriptions[current.weather_code] ?? 'Невідомі погодні умови',
+        };
+
+        renderForecast([currentWeather], document.querySelector('#current-weather'));
+    } catch (error) {
+        errorElement.hidden = false;
+        console.error('Помилка запиту до Open-Meteo:', error);
+    } finally {
+        loadingElement.hidden = true;
+        refreshButton.disabled = false;
+    }
+}
+// Повторно завантажує погоду після натискання кнопки.
+document.querySelector('#weather-refresh')
+    .addEventListener('click', loadWeather);
+
+loadWeather();

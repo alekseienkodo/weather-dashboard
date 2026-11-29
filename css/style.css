@@ -152,15 +152,22 @@ section h2 {
     background-color: #65483F;
 }
 
-#current.cold .temperature {
+#current .card {
+    background-color: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+}
+
+#current .cold .temperature {
     color: #ADD8FA;
 }
 
-#current.mild .temperature {
+#current .mild .temperature {
     color: #E5D39B;
 }
 
-#current.warm .temperature {
+#current .warm .temperature {
     color: #F0B99F;
 }
 

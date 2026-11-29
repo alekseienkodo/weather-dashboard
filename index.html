@@ -16,12 +16,12 @@
 </header>
 <main>
     <div class="current-layout">
-        <section id="current" class="mild">
+        <section id="current">
             <h2>Поточна погода</h2>
-            <div class="current-weather">
-                <img src="assets/img/sun.svg" alt="">
-                <p><strong class="temperature">+11&deg;C</strong><br>Ясно</p>
-            </div>
+            <p id="weather-loading" hidden>Завантаження…</p>
+            <p id="weather-error" hidden>Не вдалося отримати прогноз погоди</p>
+            <div id="current-weather" class="current-weather"></div>
+            <button type="button" id="weather-refresh">Оновити</button>
         </section>
         <aside>
             <p>Краще вдягнути легкий одяг.(приклад)</p>

@@ -1,3 +1,4 @@
+// Обрано Vue 3 через простоту інтеграції в наявний HTML та зручну реактивність даних.
 console.log('script.js підключено')
 const WEATHER_API_URL = 'https://api.open-meteo.com/v1/forecast?' +
     'latitude=50.45&longitude=30.52&current=temperature_2m,weather_code&timezone=auto';
@@ -32,15 +33,39 @@ const weatherDescriptions = {
     97: 'Сильна гроза',
     99: 'Гроза із сильним градом',
 };
-const forecast = [
-    { day: 'Понеділок', tempC: 10, description: 'Дощ' },
-    { day: 'Вівторок', tempC: 13, description: 'Хмарно' },
-    { day: 'Середа', tempC: 7, description: 'Злива' },
-    { day: 'Четвер', tempC: 12, description: 'Ясно' },
-    { day: "П'ятниця", tempC: 19, description: 'Хмарно' },
-    { day: 'Субота', tempC: 23, description: 'Хмарно' },
-    { day: 'Неділя', tempC: 27, description: 'Ясно' },
-];
+const WeatherCard = {
+    props: ['day', 'tempC', 'description'],
+    data() {
+        return {
+            showFahrenheit: false
+        };
+    },
+    computed: {
+        tempF() {
+            return (this.tempC * 9 / 5 + 32).toFixed(1);
+        },
+        temperatureClass() {
+            if (this.tempC < 0) return 'cold';
+            if (this.tempC < 20) return 'mild';
+            return 'warm';
+        }
+    },
+    template: `
+        <article class="card" :class="temperatureClass"
+                 @click="showFahrenheit = !showFahrenheit">
+            <h3>{{ day }}</h3>
+            <p>
+                <strong class="temperature">
+                    {{ tempC > 0 ? '+' : '' }}{{ tempC }} °C
+                    <span v-if="showFahrenheit">({{ tempF }} °F)</span>
+                </strong>
+                <br>
+                {{ description }}
+            </p>
+        </article>
+    `
+};
+
 const listContainer = document.querySelector('#forecast');
 // Перетворює градуси Цельсія на градуси Фаренгейта.
 const toFahrenheit = c => c * 9 / 5 + 32;
@@ -57,8 +82,6 @@ function printForecast(days) {
         console.log(message);
     }
 }
-
-printForecast(forecast);
 // Створює картки прогнозу й додає їх до сітки.
 function renderForecast(days, cardsContainer) {
     cardsContainer.replaceChildren();
@@ -91,62 +114,79 @@ function renderForecast(days, cardsContainer) {
         cardsContainer.append(card);
     }
 }
-// Відображає тижневий прогноз та обчислює середню температуру.
-function renderWeeklyForecast(days) {
-    renderForecast(days, listContainer.querySelector('.cards'));
-    const avgTempElement = document.querySelector('#avg-temp');
-    let totalTemp = 0;
 
-    for (const entry of days) {
-        totalTemp += entry.tempC;
-    }
+Vue.createApp({
+    components: { WeatherCard },
 
-    const averageTemp = totalTemp / days.length;
-    avgTempElement.textContent =
-        `Середня температура за тиждень: ${averageTemp.toFixed(1).replace('.', ',')} °C`;
-}
+    data() {
+        return {
+            forecast: [
+                { id: 1, day: 'Понеділок', tempC: 10, description: 'Дощ' },
+                { id: 2, day: 'Вівторок', tempC: 13, description: 'Хмарно' },
+                { id: 3, day: 'Середа', tempC: 7, description: 'Злива' },
+                { id: 4, day: 'Четвер', tempC: 12, description: 'Ясно' },
+                { id: 5, day: "П'ятниця", tempC: 19, description: 'Хмарно' },
+                { id: 6, day: 'Субота', tempC: 23, description: 'Хмарно' },
+                { id: 7, day: 'Неділя', tempC: 27, description: 'Ясно' },
+            ],
+            nextId: 8,
+            warmestDayResult: ''
+        };
+    },
 
-renderWeeklyForecast(forecast);
+    computed: {
+        averageTemp() {
+            let totalTemp = 0;
 
-const form = document.querySelector('#forecast-form');
-const tempInput = form.elements.namedItem('tempC');
-// Перевіряє діапазон температури під час введення.
-tempInput.addEventListener('input', () => {
-    const tempC = tempInput.valueAsNumber;
+            for (const entry of this.forecast) {
+                totalTemp += entry.tempC;
+            }
 
-    if (tempC < -50 || tempC > 50) {
-        tempInput.setCustomValidity('Температура поза реалістичним діапазоном');
-    } else {
-        tempInput.setCustomValidity('');
-    }
-});
-// Додає запис до прогнозу без перезавантаження сторінки.
-form.addEventListener('submit', event => {
-    event.preventDefault();
-
-    const day = form.elements.namedItem('day').value.trim();
-    const tempC = Number(form.elements.namedItem('tempC').value);
-    const description = form.elements.namedItem('description').value.trim();
-
-    forecast.push({ day, tempC, description });
-    renderWeeklyForecast(forecast);
-    form.reset();
-});
-
-const warmestDayButton = document.querySelector('#warmest-day-button');
-const warmestDayResult = document.querySelector('#warmest-day-result');
-// Знаходить і показує найтепліший день.
-warmestDayButton.addEventListener('click', () => {
-    let warmestDay = forecast[0];
-
-    for (const entry of forecast) {
-        if (entry.tempC > warmestDay.tempC) {
-            warmestDay = entry;
+            return (totalTemp / this.forecast.length)
+                .toFixed(1).replace('.', ',');
         }
-    }
+    },
 
-    warmestDayResult.textContent = `Найтепліший день — ${warmestDay.day}`;
-});
+    methods: {
+        validateTemperature(event) {
+            const input = event.target;
+            const tempC = input.valueAsNumber;
+
+            input.setCustomValidity(tempC < -50 || tempC > 50
+                ? 'Температура поза реалістичним діапазоном'
+                : '');
+        },
+
+        addForecast(event) {
+            const form = event.target;
+
+            this.forecast.push({
+                id: this.nextId++,
+                day: form.elements.namedItem('day').value.trim(),
+                tempC: Number(form.elements.namedItem('tempC').value),
+                description: form.elements.namedItem('description').value.trim()
+            });
+
+            form.reset();
+        },
+
+        findWarmestDay() {
+            let warmestDay = this.forecast[0];
+
+            for (const entry of this.forecast) {
+                if (entry.tempC > warmestDay.tempC) {
+                    warmestDay = entry;
+                }
+            }
+
+            this.warmestDayResult = `Найтепліший день — ${warmestDay.day}`;
+        }
+    },
+
+    mounted() {
+        printForecast(this.forecast);
+    }
+}).mount('#forecast');
 // Завантажує поточну погоду з API Open-Meteo (https://open-meteo.com/).
 async function loadWeather() {
     const loadingElement = document.querySelector('#weather-loading');

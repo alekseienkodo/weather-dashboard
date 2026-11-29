@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">  <title>Погодний дашборд</title>
     <link rel="stylesheet" href="css/style.css">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js" defer></script>
     <script src="js/script.js" defer></script>
 </head>
 <body>
@@ -30,27 +31,32 @@
     <section id="forecast">
         <h2>Прогноз на тиждень</h2>
         <div class="cards">
-        <article class="card mild">
-            <h3>Понеділок</h3>
-            <p><strong class="temperature">+10&deg;C</strong><br>Дощ</p>
-        </article>
+            <weather-card
+                    v-for="entry in forecast"
+                    :key="entry.id"
+                    :day="entry.day"
+                    :temp-c="entry.tempC"
+                    :description="entry.description">
+            </weather-card>
         </div>
-        <p id="avg-temp"></p>
-        <form id="forecast-form">
+        <p id="avg-temp">Середня температура за тиждень: {{ averageTemp }} °C</p>
+        <form id="forecast-form" @submit.prevent="addForecast">
             <label for="forecast-day">День тижня</label>
             <input type="text" id="forecast-day" name="day" required>
 
             <label for="forecast-temp">Температура, °C</label>
             <input type="number" id="forecast-temp" name="tempC"
-                   min="-50" max="50" step="any" required>
+                   min="-50" max="50" step="any" required
+                   @input="validateTemperature">
 
             <label for="forecast-description">Опис погоди</label>
             <input type="text" id="forecast-description" name="description">
 
             <button type="submit">Додати прогноз</button>
         </form>
-        <button type="button" id="warmest-day-button">Найтепліший день</button>
-        <p id="warmest-day-result"></p>
+        <button type="button" id="warmest-day-button"
+                @click="findWarmestDay">Найтепліший день</button>
+        <p id="warmest-day-result">{{ warmestDayResult }}</p>
     </section>
 </main>
 

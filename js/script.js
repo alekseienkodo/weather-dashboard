@@ -12,7 +12,8 @@ const defaultCities = [
     }
 ];
 let cities = [];
-
+const weatherCanvas = document.querySelector('#weather-canvas');
+const weatherContext = weatherCanvas.getContext('2d');
 const DB_NAME = 'WeatherDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'cities';
@@ -169,7 +170,6 @@ const WeatherCard = {
     `
 };
 
-const listContainer = document.querySelector('#forecast');
 // Перетворює градуси Цельсія на градуси Фаренгейта.
 const toFahrenheit = c => c * 9 / 5 + 32;
 // Виводить прогноз у консоль і позначає морозні дні.
@@ -183,6 +183,96 @@ function printForecast(days) {
         }
 
         console.log(message);
+    }
+}
+// Малює іконку за кодом погоди першого міста з наявними даними.
+function drawWeatherIcon(timestamp = 0) {
+    const seconds = timestamp / 1000;
+    const city = cities.find(city => Number.isInteger(city.weatherCode));
+    const ctx = weatherContext;
+
+    ctx.clearRect(0, 0, weatherCanvas.width, weatherCanvas.height);
+    weatherCanvas.title = city?.name ?? '';
+
+    if (!city) {
+        return;
+    }
+
+    const code = city.weatherCode;
+
+    if (code === 0 || code === 1) {
+        ctx.fillStyle = '#f5b942';
+        ctx.beginPath();
+        ctx.arc(48, 48, 20, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.strokeStyle = '#f5b942';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+
+        for (let ray = 0; ray < 8; ray++) {
+            const angle = seconds + ray * Math.PI / 4;
+            const x = Math.cos(angle);
+            const y = Math.sin(angle);
+
+            ctx.moveTo(48 + x * 25, 48 + y * 25);
+            ctx.lineTo(48 + x * 33, 48 + y * 33);
+        }
+
+        ctx.stroke();
+        return;
+    }
+    
+    const offsetX = Math.sin(seconds * 2) * 6;
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.arc(30 + offsetX, 46, 12, 0, 2 * Math.PI);
+    ctx.arc(47 + offsetX, 38, 17, 0, 2 * Math.PI);
+    ctx.arc(65 + offsetX, 46, 12, 0, 2 * Math.PI);
+    ctx.fill();
+
+    const rainCodes = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82];
+
+    if (rainCodes.includes(code)) {
+        ctx.fillStyle = '#3b82f6';
+
+        for (const x of [33, 48, 63]) {
+            const y = 60 + (seconds * 35 + x) % 24;
+            ctx.fillRect(x + offsetX, y, 3, 10);
+        }
+    }
+}
+let weatherFrameId = null;
+let weatherCanvasVisible = false;
+
+// Запускає один цикл перемальовування іконки погоди.
+function startWeatherAnimation() {
+    if (weatherFrameId !== null) {
+        return;
+    }
+
+    function animate(timestamp) {
+        drawWeatherIcon(timestamp);
+        weatherFrameId = requestAnimationFrame(animate);
+    }
+
+    weatherFrameId = requestAnimationFrame(animate);
+}
+// Керує анімацією залежно від видимості холста й наявності даних.
+function updateWeatherAnimation() {
+    const hasWeather = cities.some(city => Number.isInteger(city.weatherCode));
+
+    if (weatherCanvasVisible && hasWeather) {
+        startWeatherAnimation();
+        return;
+    }
+
+    if (weatherFrameId !== null) {
+        cancelAnimationFrame(weatherFrameId);
+        weatherFrameId = null;
+    }
+
+    if (!hasWeather) {
+        drawWeatherIcon();
     }
 }
 // Створює картки прогнозу й додає їх до сітки.
@@ -234,6 +324,7 @@ function renderCities() {
 async function refreshCities() {
     cities = await getAllItems();
     renderCities();
+    updateWeatherAnimation();
 }
 
 Vue.createApp({
@@ -389,4 +480,10 @@ async function initializeCities() {
     await loadWeather();
 }
 
+const weatherCanvasObserver = new IntersectionObserver(([entry]) => {
+    weatherCanvasVisible = entry.isIntersecting;
+    updateWeatherAnimation();
+});
+
+weatherCanvasObserver.observe(weatherCanvas);
 initializeCities();

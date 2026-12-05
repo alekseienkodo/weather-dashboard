@@ -21,8 +21,23 @@
             <h2>Поточна погода</h2>
             <p id="weather-loading" hidden>Завантаження…</p>
             <p id="weather-error" hidden>Не вдалося отримати прогноз погоди</p>
+            <p id="db-error" hidden>Не вдалося завантажити збережені міста. Локальне сховище може бути недоступне.</p>
             <div id="current-weather" class="current-weather"></div>
             <button type="button" id="weather-refresh">Оновити</button>
+            <form id="city-form">
+                <label for="city-name">Місто</label>
+                <input type="text" id="city-name" required>
+
+                <label for="city-lat">Широта</label>
+                <input type="number" id="city-lat"
+                       min="-90" max="90" step="any" required>
+
+                <label for="city-lon">Довгота</label>
+                <input type="number" id="city-lon"
+                       min="-180" max="180" step="any" required>
+
+                <button type="submit" id="city-add">Додати місто</button>
+            </form>
         </section>
         <aside>
             <p>Краще вдягнути легкий одяг.(приклад)</p>

@@ -1,7 +1,110 @@
 // Обрано Vue 3 через простоту інтеграції в наявний HTML та зручну реактивність даних.
 console.log('script.js підключено')
-const WEATHER_API_URL = 'https://api.open-meteo.com/v1/forecast?' +
-    'latitude=50.45&longitude=30.52&current=temperature_2m,weather_code&timezone=auto';
+const defaultCities = [
+    {
+        id: 1,
+        name: 'Київ',
+        lat: 50.45,
+        lon: 30.52,
+        temperature: null,
+        weatherCode: null,
+        time: null
+    }
+];
+let cities = [];
+
+const DB_NAME = 'WeatherDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'cities';
+
+function loadFromLocalStorage() {
+    try {
+        const raw = localStorage.getItem('cities');
+        return raw ? JSON.parse(raw) : null;
+    } catch (error) {
+        console.error('Пошкоджені дані в localStorage:', error);
+        return null;
+    }
+}
+// Відкриває базу даних і створює сховище за потреби.
+function openDB() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+        request.onupgradeneeded = event => {
+            const db = event.target.result;
+
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+                db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+            }
+        };
+
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+// Записує місто до сховища.
+async function addItem(item) {
+    const db = await openDB();
+
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(item);
+
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+    }).finally(() => db.close());
+}
+// Оновлює запис міста за його ідентифікатором.
+function updateItem(item) {
+    return addItem(item);
+}
+// Зчитує всі збережені міста.
+async function getAllItems() {
+    const db = await openDB();
+
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const request = tx.objectStore(STORE_NAME).getAll();
+
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    }).finally(() => db.close());
+}
+// Видаляє місто за його ідентифікатором.
+async function deleteItem(id) {
+    const db = await openDB();
+
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(id);
+
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+    }).finally(() => db.close());
+}
+// Одноразово переносить збережені міста з localStorage до IndexedDB.
+async function migrateData() {
+    if (localStorage.getItem('citiesMigrated') === 'true') {
+        return;
+    }
+
+    const storedItems = await getAllItems();
+    const localItems = loadFromLocalStorage() ?? defaultCities;
+    
+    if (storedItems.length === 0 && Array.isArray(localItems)) {
+        for (const item of localItems) {
+            await addItem(item);
+        }
+    }
+
+    localStorage.setItem('citiesMigrated', 'true');
+}
+
+const WEATHER_API_URL =
+    'https://api.open-meteo.com/v1/forecast';
 const weatherDescriptions = {
     0: 'Ясно',
     1: 'Переважно ясно',
@@ -83,36 +186,54 @@ function printForecast(days) {
     }
 }
 // Створює картки прогнозу й додає їх до сітки.
-function renderForecast(days, cardsContainer) {
-    cardsContainer.replaceChildren();
+function renderCities() {
+    const container = document.querySelector('#current-weather');
+    container.replaceChildren();
 
-    for (const entry of days) {
+    for (const city of cities) {
         const card = document.createElement('article');
+        card.classList.add('card');
 
         const title = document.createElement('h3');
-        title.textContent = entry.day;
+        title.textContent = city.name;
 
         const details = document.createElement('p');
-        const temperature = document.createElement('strong');
-        const sign = entry.tempC > 0 ? '+' : '';
-        temperature.textContent = `${sign}${entry.tempC} °C`;
 
-        details.append(temperature, document.createElement('br'), entry.description);
-        card.append(title, details);
+        if (city.temperature !== null) {
+            const temperature = document.createElement('strong');
+            temperature.classList.add('temperature');
+            temperature.textContent = `${city.temperature} °C`;
 
-        card.dataset.tempC = entry.tempC;
-        card.classList.add('card');
-        temperature.classList.add('temperature');
+            card.classList.add(city.temperature < 0
+                ? 'cold' : city.temperature < 20 ? 'mild' : 'warm');
 
-        if (entry.tempC < 0) {
-            card.classList.add('cold');
-        } else if (entry.tempC < 20) {
-            card.classList.add('mild');
+            details.append(
+                temperature,
+                document.createElement('br'),
+                weatherDescriptions[city.weatherCode] ?? 'Невідомі погодні умови',
+                document.createElement('br'),
+                city.time.replace('T', ' ')
+            );
         } else {
-            card.classList.add('warm');
+            details.textContent = 'Дані про погоду відсутні';
         }
-        cardsContainer.append(card);
+
+        const button = document.createElement('button');
+        button.textContent = 'Видалити';
+
+        button.addEventListener('click', async () => {
+            await deleteItem(city.id);
+            await refreshCities();
+        });
+
+        card.append(title, details, button);
+        container.append(card);
     }
+}
+
+async function refreshCities() {
+    cities = await getAllItems();
+    renderCities();
 }
 
 Vue.createApp({
@@ -192,35 +313,80 @@ async function loadWeather() {
     const loadingElement = document.querySelector('#weather-loading');
     const errorElement = document.querySelector('#weather-error');
     const refreshButton = document.querySelector('#weather-refresh');
+    const addButton = document.querySelector('#city-add');
 
     loadingElement.hidden = false;
     errorElement.hidden = true;
     refreshButton.disabled = true;
+    addButton.disabled = true;
+
     try {
-        const response = await fetch(WEATHER_API_URL);
-        if (!response.ok) {
-            throw new Error(`Open-Meteo відповів зі статусом ${response.status}`);
+        for (const city of [...cities]) {
+            try {
+                const url = `${WEATHER_API_URL}?latitude=${city.lat}` +
+                    `&longitude=${city.lon}` +
+                    '&current=temperature_2m,weather_code&timezone=auto';
+
+                const response = await fetch(url);
+
+                if (!response.ok) {
+                    throw new Error(`Статус відповіді: ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                city.temperature = data.current.temperature_2m;
+                city.weatherCode = data.current.weather_code;
+                city.time = data.current.time;
+
+                await updateItem(city);
+            } catch (error) {
+                errorElement.hidden = false;
+                console.error('Помилка запиту до Open-Meteo:', error);
+            }
         }
 
-        const data = await response.json();
-        const current = data.current;
-        const currentWeather = {
-            day: `Станом на ${current.time.replace('T', ' ')}`,
-            tempC: current.temperature_2m,
-            description: weatherDescriptions[current.weather_code] ?? 'Невідомі погодні умови',
-        };
-
-        renderForecast([currentWeather], document.querySelector('#current-weather'));
-    } catch (error) {
-        errorElement.hidden = false;
-        console.error('Помилка запиту до Open-Meteo:', error);
+        await refreshCities();
     } finally {
         loadingElement.hidden = true;
         refreshButton.disabled = false;
+        addButton.disabled = false;
     }
 }
 // Повторно завантажує погоду після натискання кнопки.
 document.querySelector('#weather-refresh')
     .addEventListener('click', loadWeather);
 
-loadWeather();
+document.querySelector('#city-form')
+    .addEventListener('submit', async event => {
+        event.preventDefault();
+
+        await addItem({
+            id: Math.max(0, ...cities.map(city => city.id)) + 1,
+            name: document.querySelector('#city-name').value.trim(),
+            lat: document.querySelector('#city-lat').valueAsNumber,
+            lon: document.querySelector('#city-lon').valueAsNumber,
+            temperature: null,
+            weatherCode: null,
+            time: null
+        });
+
+        event.target.reset();
+        await refreshCities();
+        await loadWeather();
+    });
+
+async function initializeCities() {
+    try {
+        await migrateData();
+        await refreshCities();
+    } catch (error) {
+        document.querySelector('#db-error').hidden = false;
+        console.error('Помилка ініціалізації IndexedDB:', error);
+        return;
+    }
+
+    await loadWeather();
+}
+
+initializeCities();

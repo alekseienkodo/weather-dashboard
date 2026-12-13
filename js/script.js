@@ -1,16 +1,22 @@
 // Обрано Vue 3 через простоту інтеграції в наявний HTML та зручну реактивність даних.
 console.log('script.js підключено')
-const defaultCities = [
-    {
-        id: 1,
-        name: 'Київ',
-        lat: 50.45,
-        lon: 30.52,
+// Завантажує початковий список міст із локального сервера.
+async function loadDefaultCities() {
+    const response = await fetch('/api/cities');
+
+    if (!response.ok) {
+        throw new Error(`Статус відповіді: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    return data.map(city => ({
+        ...city,
         temperature: null,
         weatherCode: null,
         time: null
-    }
-];
+    }));
+}
 let cities = [];
 let activeCity = null;
 let weatherRequestId = 0;
@@ -123,16 +129,17 @@ async function deleteItem(id) {
         tx.onabort = () => reject(tx.error);
     }).finally(() => db.close());
 }
-// Одноразово переносить збережені міста з localStorage до IndexedDB.
+// Заповнює IndexedDB даними з localStorage або локального сервера.
 async function migrateData() {
     if (localStorage.getItem('citiesMigrated') === 'true') {
         return;
     }
 
     const storedItems = await getAllItems();
-    const localItems = loadFromLocalStorage() ?? defaultCities;
-    
-    if (storedItems.length === 0 && Array.isArray(localItems)) {
+
+    if (storedItems.length === 0) {
+        const localItems = loadFromLocalStorage() ?? await loadDefaultCities();
+
         for (const item of localItems) {
             await addItem(item);
         }

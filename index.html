@@ -11,11 +11,11 @@
 <header>
     <h1>Погодний дашборд</h1>
     <nav>
-        <a href="#current">Поточна погода</a>
-        <a href="#forecast">Прогноз</a>
+        <a href="#/" data-link>Поточна погода</a>
+        <a href="#/cities" data-link>Збережені міста</a>
     </nav>
 </header>
-<main>
+<main id="app">
     <div class="current-layout">
         <section id="current">
             <h2>Поточна погода</h2>
@@ -25,25 +25,29 @@
             <p id="db-error" hidden>Не вдалося завантажити збережені міста. Локальне сховище може бути недоступне.</p>
             <div id="current-weather" class="current-weather"></div>
             <button type="button" id="weather-refresh">Оновити</button>
-            <form id="city-form">
-                <label for="city-name">Місто</label>
-                <input type="text" id="city-name" required>
-
-                <label for="city-lat">Широта</label>
-                <input type="number" id="city-lat"
-                       min="-90" max="90" step="any" required>
-
-                <label for="city-lon">Довгота</label>
-                <input type="number" id="city-lon"
-                       min="-180" max="180" step="any" required>
-
-                <button type="submit" id="city-add">Додати місто</button>
-            </form>
         </section>
         <aside>
             <p>Краще вдягнути легкий одяг.(приклад)</p>
         </aside>
     </div>
+    <section id="saved-cities">
+        <h2>Збережені міста</h2>
+        <div id="city-list" class="current-weather"></div>
+        <form id="city-form">
+            <label for="city-name">Місто</label>
+            <input type="text" id="city-name" required>
+
+            <label for="city-lat">Широта</label>
+            <input type="number" id="city-lat"
+                   min="-90" max="90" step="any" required>
+
+            <label for="city-lon">Довгота</label>
+            <input type="number" id="city-lon"
+                   min="-180" max="180" step="any" required>
+
+            <button type="submit" id="city-add">Додати місто</button>
+        </form>
+    </section>
     <section id="forecast">
         <h2>Прогноз на тиждень</h2>
         <div class="cards">

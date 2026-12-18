@@ -361,7 +361,7 @@ function renderCities(
             const cityLink = document.createElement('a');
             cityLink.href = `#/cities/${city.id}`;
             cityLink.dataset.link = '';
-            cityLink.innerHTML = city.name;
+            cityLink.textContent = city.name;
             title.replaceChildren(cityLink);
 
             const button = document.createElement('button');

@@ -150,6 +150,7 @@ async function migrateData() {
 
 const WEATHER_API_URL =
     'https://api.open-meteo.com/v1/forecast';
+const WEATHER_TIMEOUT_SECONDS = 10;
 const weatherDescriptions = {
     0: 'Ясно',
     1: 'Переважно ясно',
@@ -512,12 +513,13 @@ async function loadWeather() {
     const isCurrentRequest = () =>
         requestId === weatherRequestId && weatherView.isConnected;
 
+    const signal = AbortSignal.timeout(WEATHER_TIMEOUT_SECONDS * 1000);
     try {
         const url = `${WEATHER_API_URL}?latitude=${city.lat}` +
             `&longitude=${city.lon}` +
             '&current=temperature_2m,weather_code&timezone=auto';
 
-        const response = await fetch(url);
+        const response = await fetch(url, { signal });
         if (!response.ok) {
             throw new Error(`Статус відповіді: ${response.status}`);
         }
@@ -541,6 +543,9 @@ async function loadWeather() {
         }
     } catch (error) {
         if (isCurrentRequest()) {
+            errorElement.textContent = signal.aborted
+                ? `Час очікування вичерпано (${WEATHER_TIMEOUT_SECONDS} с). Спробуйте ще раз.`
+                : 'Не вдалося отримати прогноз погоди';
             errorElement.hidden = false;
             console.error('Помилка запиту до Open-Meteo:', error);
         }
